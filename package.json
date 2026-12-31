@@ -1,0 +1,17 @@
+{
+  "name": "la-misma-cocina",
+  "version": "1.0.0",
+  "description": "Two people remember the same kitchen, each on their own. Then the two memories meet in one drawing.",
+  "license": "MIT",
+  "author": "Federico Rodríguez Páez (https://federicorodriguezpaez.com)",
+  "homepage": "https://fedehostel7-sudo.github.io/la-misma-cocina/",
+  "repository": "github:fedehostel7-sudo/la-misma-cocina",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/memory.test.js",
+    "test:browser": "node tests/browser.cjs"
+  }
+}

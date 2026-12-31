@@ -1,0 +1,277 @@
+// Plays the whole game with real touch events. Needs Playwright:  node tests/browser.cjs
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const { chromium, webkit, devices } = require('playwright');
+const root = path.join(__dirname, '..'), engine = process.argv.includes('--webkit') ? webkit : chromium, only = process.argv.slice(2).find((a) => a[0] !== '-');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((q, r) => {
+    const f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+    if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }); fs.createReadStream(f).pipe(r);
+});
+
+const phone = (name) => { const { defaultBrowserType, ...d } = devices[name]; return d; };
+const tableAt = (t) => [64 + (t - 1) % 5 * 48, 64 + Math.floor((t - 1) / 5) * 48];
+const WIN = [null, [19, 236], [19, 160], [19, 84], [84, 19], [160, 19], [236, 19], [301, 84], [301, 160], [301, 236], [252, 301], [68, 301]];
+const SEAT = [null, [0, -28], [28, 0], [0, 28], [-28, 0]];
+let base, browser;
+
+async function open(options, link = '', setup) {
+    const context = options.newPage ? options : await browser.newContext({ locale: 'es-UY', ...options });
+    const page = await context.newPage();
+    page.problems = [];
+    page.on('pageerror', (e) => page.problems.push(String(e))); page.on('console', (m) => m.type() === 'error' && page.problems.push(m.text()));
+    page.on('request', (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(base)) page.problems.push('outside request ' + r.url()); });
+    await page.addInitScript(() => { window.shared = []; navigator.share = async (d) => { window.shared.push({ url: d.url, text: d.text, files: d.files && d.files.map((f) => [f.name, f.size]) }); }; navigator.canShare = () => true; });
+    if (setup) await setup(page, context);
+    await page.goto(base + link); await page.waitForSelector('#actions button');
+    if (engine === chromium) page.cdp = await context.newCDPSession(page);
+    return page;
+}
+const head = (p) => p.textContent('#heading');
+const click = (p, name) => p.getByRole('button', { name, exact: true }).click();
+async function until(p, text) { await p.waitForFunction((t) => document.getElementById('heading').textContent === t, text, { timeout: 5000 }); await p.waitForTimeout(380); }
+async function pt(p, [x, y], eye = [160, 160, 1]) { const b = await p.locator('#canvas').boundingBox(); return { x: b.x + ((x - eye[0]) * eye[2] / 320 + 0.5) * b.width, y: b.y + ((y - eye[1]) * eye[2] / 320 + 0.5) * b.height }; }
+// Chromium gets real touch events. Playwright cannot drag by touch in WebKit, so there the mouse does it.
+async function touch(p, type, at) {
+    if (p.cdp) return p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    if (at) await p.mouse.move(at.x, at.y);
+    if (type === 'touchStart') await p.mouse.down();
+    if (type === 'touchEnd') await p.mouse.up();
+}
+async function drag(p, from, to, eye) {
+    const a = await pt(p, from, eye), b = await pt(p, to, eye);
+    await touch(p, 'touchStart', a);
+    for (let i = 1; i <= 8; i++) await touch(p, 'touchMove', { x: a.x + (b.x - a.x) * i / 8, y: a.y + (b.y - a.y) * i / 8 });
+    await touch(p, 'touchEnd');
+}
+async function tap(p, at, eye) { const a = await pt(p, at, eye); await touch(p, 'touchStart', a); await touch(p, 'touchEnd'); }
+async function play(p, [t, l, s], how = drag, words = ['¿Dónde estaba la mesa?', '¿Por dónde entraba la luz?', '¿Dónde te sentabas?']) {
+    await until(p, words[0]);
+    const c = tableAt(t), near = [...c, 2.5], seat = [c[0] + SEAT[s][0], c[1] + SEAT[s][1]];
+    how === drag ? await drag(p, [160, 300], c) : await tap(p, c);
+    await until(p, words[1]);
+    how === drag ? await drag(p, [160, 160], WIN[l]) : await tap(p, WIN[l]);
+    await until(p, words[2]);
+    how === drag ? await drag(p, [c[0] + 47, c[1] + 49], seat, near) : await tap(p, seat, near);
+}
+// Two drawings differ if any pixel does. Used to prove that a covered board is an empty one.
+const pixels = (p) => p.evaluate(() => { const c = document.getElementById('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let gold = 0, blue = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 190 && d[i + 2] < 140) gold++; if (d[i + 2] > 180 && d[i] < 150) blue++; } return { gold, blue }; });
+const everythingOnPage = (p) => p.evaluate(() => document.documentElement.outerHTML);
+const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+const tests = {
+    async 'two phones, by link, dragging'() {
+        const A = await open(phone('iPhone 13'));
+        await play(A, [12, 2, 3]); await until(A, 'Así te la acordás vos');
+        await click(A, 'Invitar por mensaje'); await click(A, 'Mandar');
+        const invite = (await A.evaluate(() => shared[0])).url;
+        assert.match(invite, /#1i-[0-9a-z]{8}$/);
+        assert.ok(!(await A.evaluate(() => shared[0].text)).match(/centro|izquierda/));
+
+        const B = await open(phone('iPhone 13'), invite.slice(base.length));
+        assert.equal(await head(B), '¿Te acordás de esa cocina?');
+        const covered = await pixels(B), empty = await pixels(await open(phone('iPhone 13'), '#1i-zzzzzzzz'));
+        assert.deepEqual(covered, empty);
+        await click(B, 'Hacer la mía');
+        await play(B, [13, 8, 2]); await until(B, 'Listo. Ahora mandásela');
+        assert.ok((await pixels(B)).blue > 50); assert.doesNotMatch(await everythingOnPage(B), /pared izquierda/);
+        assert.equal(await B.evaluate(() => localStorage.length), 0);
+        await click(B, 'Mandar mi respuesta');
+        const reply = (await B.evaluate(() => shared[0])).url;
+
+        const back = await open(A.context(), reply.slice(base.length));
+        await until(back, 'Casi la misma mesa. La\u00a0luz, de\u00a0dos\u00a0lados.');
+        await back.waitForTimeout(2600);
+        const both = await pixels(back); assert.ok(both.gold > 50 && both.blue > 50);
+        await click(back, 'Mandar las dos');
+        const pair = (await back.evaluate(() => shared[0])).url;
+        assert.equal(pair, back.url());
+        const last = await open(phone('iPhone 13'), pair.slice(base.length) );
+        assert.equal(await head(last), 'Casi la misma mesa. La\u00a0luz, de\u00a0dos\u00a0lados.');
+        await click(last, 'Ver las marcas');
+        assert.match(await last.textContent('#marks'), /pared izquierda.*pared derecha/);
+        return [A, B, back, last];
+    },
+    async 'one phone passed around, tapping: the first drawing is really covered'() {
+        const p = await open(phone('iPhone SE'));
+        await play(p, [1, 5, 2], tap); await until(p, 'Así te la acordás vos');
+        assert.ok((await pixels(p)).gold > 50);
+        await click(p, 'Pasar el teléfono');
+        const empty = await pixels(await open(phone('iPhone SE'), '#1i-zzzzzzzz'));
+        for (const step of ['cover', 'reload', 'turn']) {
+            if (step === 'reload') { await p.reload(); await p.waitForSelector('#actions button'); }
+            if (step === 'turn') { await click(p, 'Ya lo tengo'); await p.waitForTimeout(300); }
+            step === 'turn' ? assert.ok((await pixels(p)).gold <= empty.gold) : assert.deepEqual(await pixels(p), empty);
+            assert.doesNotMatch(await p.getAttribute('#canvas', 'aria-label'), /Mesa/);
+            assert.ok(!(await p.getByRole('button', { name: 'Volver', exact: true }).count()));
+        }
+        await play(p, [25, 5, 2], tap); await until(p, '¿Así era?');
+        assert.doesNotMatch(await p.getAttribute('#canvas', 'aria-label'), /contra la izquierda/);
+        await click(p, 'Corregir'); await until(p, '¿Dónde estaba la mesa?'); await tap(p, tableAt(19)); await until(p, '¿Por dónde entraba la luz?');
+        await click(p, 'Dejarla así'); await until(p, '¿Dónde te sentabas?'); await click(p, 'Dejarla así'); await until(p, '¿Así era?');
+        await click(p, 'Ver las dos juntas'); await until(p, 'Dos mesas para una cocina.');
+        return [p];
+    },
+    async 'the table is there to be dragged, every time'() {
+        const p = await open(phone('iPhone 13'));
+        // Colour in the doorway, where the table waits.
+        const waiting = () => p.evaluate(() => { const c = document.getElementById('canvas'), k = c.width / 320, d = c.getContext('2d').getImageData(150 * k, 288 * k, 20 * k, 20 * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 || d[i + 2] > 150) n++; return n / (d.length / 4); });
+        assert.ok(await waiting() > 0.5);
+        await p.click('#language'); assert.ok(await waiting() > 0.5); await p.click('#language');
+        await play(p, [13, 2, 3]); await until(p, 'Así te la acordás vos'); await click(p, 'Pasar el teléfono'); assert.ok(await waiting() < 0.05);
+        await click(p, 'Ya lo tengo'); await p.waitForTimeout(300); const blue = await waiting(); assert.ok(blue > 0.05, String(blue));
+        return [p];
+    },
+    async 'a second kitchen does not touch the first invitation'() {
+        const p = await open(phone('iPhone 13'));
+        await play(p, [12, 2, 3]); await until(p, 'Así te la acordás vos');
+        await click(p, 'Otra cocina'); await p.locator('#sure').getByRole('button', { name: 'Volver' }).click(); assert.equal(await head(p), 'Así te la acordás vos');
+        await click(p, 'Invitar por mensaje'); await click(p, 'Mandar');
+        await click(p, 'Otra cocina'); await play(p, [1, 5, 2]); await until(p, 'Así te la acordás vos'); await click(p, 'Invitar por mensaje'); await click(p, 'Mandar');
+        const [one, two] = await p.evaluate(() => shared.map((s) => s.url)); assert.notEqual(one, two);
+        const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('la-misma-cocina')).map((e) => e.memory.table)); assert.deepEqual(kept, [1, 12]);
+        return [p];
+    },
+    async 'the window glows the same on every wall'() {
+        const p = await open(phone('iPhone 13')), glow = await p.evaluate(async () => {
+            const { drawKitchen } = await import('./js/kitchen.js'), shine = [];
+            const blur = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur');
+            for (const window of [2, 5, 8, 11]) {
+                const c = document.createElement('canvas'); c.width = c.height = 640; const ctx = c.getContext('2d'); ctx.scale(2, 2);
+                let most = 0; Object.defineProperty(ctx, 'shadowBlur', { set(v) { most = Math.max(most, v); blur.set.call(ctx, v); }, get() { return blur.get.call(ctx); } });
+                drawKitchen(ctx, { a: { table: 13, window, seat: 0 } }); shine.push(Math.round(most * 100));
+            }
+            return shine;
+        });
+        assert.deepEqual(glow, [600, 600, 600, 600]);
+        return [p];
+    },
+    async 'reloading on the print keeps the drawing'() {
+        const p = await open(phone('iPhone 13'), '#1i-abcd2345');
+        await click(p, 'Hacer la mía'); await play(p, [13, 8, 2]); await until(p, 'Listo. Ahora mandásela'); await click(p, 'Guardar lámina'); await p.waitForSelector('#print[src^=blob]');
+        await p.reload(); await p.waitForSelector('#actions button');
+        assert.equal(await head(p), 'Listo. Ahora mandásela'); assert.match(await p.getAttribute('#canvas', 'aria-label'), /pared derecha/);
+        return [p];
+    },
+    async 'erasing asks first, and then nothing is left'() {
+        const p = await open(phone('iPhone 13'));
+        await play(p, [12, 2, 3]); await until(p, 'Así te la acordás vos'); await click(p, 'Invitar por mensaje');
+        const left = () => p.evaluate(() => localStorage.length);
+        await p.click('#help'); assert.deepEqual(await p.evaluate(() => [document.activeElement.id, document.getElementById('guide').scrollTop]), ['guide-title', 0]);
+        await p.click('#forget'); await click(p, 'No'); assert.equal(await left(), 1);
+        await p.click('#forget'); await click(p, 'Sí, borrar'); await until(p, '¿Dónde estaba la mesa?'); assert.equal(await left(), 0);
+        await p.reload(); await p.waitForSelector('#actions button'); assert.equal(await head(p), '¿Dónde estaba la mesa?');
+        return [p];
+    },
+    async 'same window: both colours stay'() {
+        const { pairLink } = await import('../js/memory.js');
+        const p = await open({ ...phone('iPhone 13'), reducedMotion: 'reduce' }, pairLink({ table: 13, window: 2, seat: 3 }, { table: 13, window: 2, seat: 3 }));
+        const seen = await p.evaluate(() => { const c = document.getElementById('canvas'), k = c.width / 320, d = c.getContext('2d').getImageData(12 * k, 145 * k, 14 * k, 8 * k).data; let gold = 0, blue = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 210 && d[i + 2] < 120) gold++; if (d[i + 2] > 210 && d[i] < 150) blue++; } return [gold, blue]; });
+        assert.ok(seen[0] > 20 && seen[1] > 20, String(seen));
+        return [p];
+    },
+    async 'the first phone lost its drawing: it must draw again before the answer opens'() {
+        const { replyLink } = await import('../js/memory.js');
+        const p = await open(phone('iPhone 13'), replyLink('abcd2345', { table: 13, window: 8, seat: 2 }));
+        assert.equal(await head(p), 'Te contestaron');
+        assert.equal((await pixels(p)).blue, 0); assert.doesNotMatch(await everythingOnPage(p), /pared derecha/);
+        await click(p, 'Hacer la mía'); await play(p, [13, 8, 2]); await until(p, '¿Así era?'); assert.doesNotMatch(await everythingOnPage(p), /La respuesta/); await click(p, 'Ver las dos juntas'); await until(p, 'Hasta la silla coincidió.');
+        return [p];
+    },
+    async 'opening your own invitation does not show the drawing to whoever is holding the phone'() {
+        const A = await open(phone('iPhone 13'));
+        await play(A, [12, 2, 3]); await until(A, 'Así te la acordás vos'); await click(A, 'Invitar por mensaje'); await click(A, 'Mandar');
+        const p = await open(A.context(), (await A.evaluate(() => shared[0])).url.slice(base.length));
+        assert.equal(await head(p), 'Este enlace es para la otra persona'); assert.deepEqual(await pixels(p), await pixels(await open(phone('iPhone 13'), '#1i-zzzzzzzz')));
+        return [A, p];
+    },
+    async 'letting go outside, a second finger and a cancelled touch choose nothing'() {
+        const p = await open(phone('iPhone 13'));
+        const a = await pt(p, [160, 300]), b = await pt(p, [160, 160]), size = p.viewportSize();
+        await touch(p, 'touchStart', a); await touch(p, 'touchMove', b); await touch(p, 'touchMove', { x: size.width / 2, y: size.height - 8 }); await touch(p, 'touchEnd'); await p.waitForTimeout(600);
+        assert.equal(await head(p), '¿Dónde estaba la mesa?');
+        if (p.cdp) { await touch(p, 'touchStart', a); await touch(p, 'touchMove', b); await touch(p, 'touchCancel'); await p.waitForTimeout(600); }
+        assert.equal(await head(p), '¿Dónde estaba la mesa?');
+        await tap(p, tableAt(13)); await tap(p, tableAt(1));   // a nervous double tap is one step
+        await until(p, '¿Por dónde entraba la luz?');
+        return [p];
+    },
+    async 'keyboard only, in English, on a computer'() {
+        const p = await open({ viewport: { width: 1366, height: 768 }, locale: 'en-US' });
+        assert.equal(await head(p), 'Where was the table?');
+        const on = () => p.evaluate(() => document.activeElement.getAttribute('aria-label'));
+        await p.locator('#spots button').first().focus();
+        await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown');
+        assert.equal(await on(), 'towards the back, on the left');
+        await p.keyboard.press('Enter'); await until(p, 'Where did the light come in?');
+        await p.locator('#spots button').first().focus(); await p.keyboard.press('ArrowUp'); assert.match(await on(), /left wall/); await p.keyboard.press('Space');
+        await until(p, 'Where did you sit?'); await p.locator('#spots button').first().focus(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+        await until(p, 'This is how you remember it');
+        assert.match(await p.getAttribute('#canvas', 'aria-label'), /Table: towards the back, on the left/);
+        return [p];
+    },
+    async 'mouse drag, blanks, going back and editing'() {
+        const p = await open({ viewport: { width: 1366, height: 768 } });
+        await click(p, 'No me acuerdo'); await until(p, '¿Por dónde entraba la luz?'); await click(p, 'No me acuerdo'); await until(p, 'Falta una marca');
+        await click(p, 'Marcar la mesa'); const a = await pt(p, [160, 300]), b = await pt(p, tableAt(8));
+        await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(b.x, b.y, { steps: 6 }); await p.mouse.up();
+        await until(p, '¿Por dónde entraba la luz?'); await click(p, 'Volver'); await until(p, '¿Dónde estaba la mesa?');
+        await click(p, 'No me acuerdo'); await until(p, '¿Por dónde entraba la luz?'); await click(p, 'No había ventana'); await until(p, 'Así te la acordás vos');
+        assert.match(await p.getAttribute('#canvas', 'aria-label'), /Mesa: en blanco. Luz: sin ventana. Silla: en blanco/);
+        await click(p, 'Corregir'); await until(p, '¿Dónde estaba la mesa?'); await click(p, 'Volver'); await until(p, 'Así te la acordás vos');
+        assert.match(await p.getAttribute('#canvas', 'aria-label'), /sin ventana/);
+        return [p];
+    },
+    async 'the print is a 1600 × 2000 PNG and goes to the share sheet on a phone'() {
+        const { pairLink } = await import('../js/memory.js');
+        const p = await open(phone('iPhone 13'), pairLink({ table: 12, window: 2, seat: 3 }, { table: 13, window: 8, seat: 2 }));
+        await click(p, 'Guardar la lámina'); await p.waitForSelector('#print[src^=blob]');
+        assert.deepEqual(await p.evaluate(async () => { const i = document.getElementById('print'); await i.decode(); return [i.naturalWidth, i.naturalHeight]; }), [1600, 2000]);
+        await click(p, 'Guardar imagen');
+        const [name, bytes] = (await p.evaluate(() => shared[0].files))[0]; assert.equal(name, 'la-misma-cocina.png'); assert.ok(bytes > 1e5 && bytes < 8e6, String(bytes));
+        await click(p, 'Volver'); assert.equal(await head(p), 'Casi la misma mesa. La\u00a0luz, de\u00a0dos\u00a0lados.');
+        return [p];
+    },
+    async 'no share sheet, no clipboard and no storage: the link can still be copied by hand'() {
+        const p = await open(phone('iPhone 13'), '', (page) => page.addInitScript(() => {
+            Object.defineProperty(navigator, 'share', { value: undefined }); Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('denied'); } } });
+            Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('blocked'); } });
+        }));
+        await play(p, [12, 2, 3]); await until(p, 'Así te la acordás vos'); await click(p, 'Invitar por mensaje'); await click(p, 'Copiar el enlace');
+        assert.match(await p.inputValue('#link'), /#1i-/); assert.match(await p.textContent('#note'), /apretado/);
+        return [p];
+    },
+    async 'broken link, language change halfway, sideways and small screens'() {
+        const p = await open(phone('iPhone 13'), '#1p-abc');
+        assert.equal(await head(p), 'A este enlace le falta una parte'); await click(p, 'Empezar una cocina'); await until(p, '¿Dónde estaba la mesa?');
+        await drag(p, [160, 300], tableAt(7)); await until(p, '¿Por dónde entraba la luz?'); await p.click('#language'); assert.equal(await head(p), 'Where did the light come in?'); assert.ok((await pixels(p)).gold > 50);
+        const pages = [p];
+        for (const [width, height] of [[320, 568], [375, 667], [390, 664], [430, 932], [667, 375], [844, 390], [768, 1024], [1366, 768], [1920, 1080]]) {
+            const q = await open({ viewport: { width, height }, hasTouch: true, reducedMotion: 'reduce' });
+            assert.ok(await fits(q), `${width} overflows`);
+            const small = await q.evaluate(() => [...document.querySelectorAll('header button, #actions button')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+            assert.equal(small, 0);
+            const box = await q.locator('#board').boundingBox(); assert.ok(box.y + box.height <= height + 1, `${width}×${height}: board ends at ${box.y + box.height}`);
+            await tap(q, tableAt(13)); await until(q, '¿Por dónde entraba la luz?');
+            if (width === 320) for (const change of ['es', 'en']) {
+                const last = await q.locator('#actions button').last().boundingBox(); assert.ok(last.y + last.height <= height, `${change}: the last button ends at ${last.y + last.height}`);
+                await q.click('#language');
+            }
+            pages.push(q);
+        }
+        return pages;
+    }
+};
+
+server.listen(0, async () => {
+    base = `http://localhost:${server.address().port}/`;
+    browser = await engine.launch();
+    let failed = 0;
+    for (const [name, run] of Object.entries(tests)) {
+        if (only && !name.includes(only)) continue;
+        try { const pages = await run(); assert.deepEqual(pages.flatMap((p) => p.problems), []); console.log('ok   ', name); } catch (e) { failed++; console.log('FAIL ', name, '\n      ', String(e.stack).split('\n').slice(0, 6).join('\n       ')); }
+        for (const c of browser.contexts()) await c.close();
+    }
+    await browser.close(); server.close();
+    console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
+});

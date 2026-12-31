@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>La misma cocina · The Same Kitchen</title>
+<meta name="description" content="Dos personas recuerdan la misma cocina, cada una por su lado. Después se ven juntas. / Two people remember the same kitchen, each on their own. Then they see both together.">
+<meta name="theme-color" content="#0b0a09">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="La misma cocina · The Same Kitchen">
+<meta property="og:description" content="¿Dónde estaba la mesa? / Where was the table?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fedehostel7-sudo.github.io/la-misma-cocina/">
+<meta property="og:image" content="https://fedehostel7-sudo.github.io/la-misma-cocina/img/share.jpg">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/fraunces-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+  <button id="name" class="plain"></button>
+  <span>
+    <button id="help" class="plain round" aria-haspopup="dialog">?</button>
+    <button id="language" class="plain round"></button>
+  </span>
+</header>
+<main>
+  <div id="words">
+    <p id="step"></p>
+    <h1 id="heading" tabindex="-1"></h1>
+    <p id="text"></p>
+    <p id="ask"></p>
+  </div>
+  <div id="stage">
+    <div id="board">
+      <canvas id="canvas" role="img"></canvas>
+      <div id="spots" role="group"></div>
+    </div>
+    <img id="print" alt="" hidden>
+    <div id="legend" hidden></div>
+  </div>
+  <div id="actions"></div>
+  <div id="marks" hidden></div>
+  <input id="link" readonly hidden>
+  <p id="note" role="status"></p>
+</main>
+<noscript><p class="noscript">Para dibujar la cocina hace falta JavaScript. / Drawing the kitchen needs JavaScript.</p></noscript>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title" tabindex="-1"></h2>
+  <ol id="guide-list"></ol>
+  <p id="guide-privacy"></p>
+  <p><button id="forget" class="plain under"></button></p>
+  <p class="credit"><a id="by" href="https://federicorodriguezpaez.com/"></a> · <a id="code" href="https://github.com/fedehostel7-sudo/la-misma-cocina"></a></p>
+  <button id="guide-close" class="main"></button>
+</dialog>
+<dialog id="sure" aria-labelledby="sure-text">
+  <p id="sure-text"></p>
+  <div><button id="sure-no" autofocus></button><button id="sure-yes"></button></div>
+</dialog>
+</body>
+</html>

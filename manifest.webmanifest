@@ -1,0 +1,1 @@
+{ "name": "La misma cocina", "short_name": "La misma cocina", "start_url": "./", "display": "standalone", "background_color": "#0b0a09", "theme_color": "#0b0a09", "icons": [{ "src": "img/icon.png", "sizes": "512x512", "type": "image/png" }] }
