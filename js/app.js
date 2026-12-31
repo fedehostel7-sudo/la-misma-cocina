@@ -1,7 +1,7 @@
 import { WINDOWS, NO_WINDOW, spot, isValid, compare, newId, inviteLink, replyLink, pairLink, readLink } from './memory.js';
 import { drawKitchen, ROOM, tableCentre, windowCentre, seatCentre, nearestTable, nearestWindow, nearestSeat } from './kitchen.js';
 import { WORDS, QUESTION, pickLanguage } from './words.js';
-import { recall, keep, forget, saveGame, loadGame } from './store.js';
+import { recall, keep, forget, saveGame, loadGame, onErased } from './store.js';
 import { makePrint } from './print.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +16,11 @@ const fresh = () => ({ view: 'table', turn: 'a', how: 'start', id: null, a: null
 let game = fresh(), sending = false;
 
 // ---- Going from one view to the next -------------------------------------------------------
+// The drawings live in this tab, not in the address: an address stays in the history after they are erased.
+// If the browser keeps nothing, a link that arrived stays where it was, so that a reload still opens it.
+const clean = () => history.replaceState(null, '', location.pathname + location.search);
+function settle() { if (saveGame({ ...game, hash: '' })) clean(); }
+
 const BACK = { window: 'table', seat: 'window', invite: 'mine' };
 
 function go(view, change = {}) {
@@ -37,7 +42,7 @@ function finish() {
 }
 
 function reveal(pair) {
-    history.replaceState(null, '', pairLink(pair.a, pair.b));
+    clean();
     go('result', { ...pair, how: 'pair' });
     appear();
 }
@@ -59,7 +64,7 @@ function invite() {
 
 async function another() {
     if (['mine', 'pass'].includes(game.view) && !(game.id && recall(game.id)) && !await sure(w.lose, w.again, w.back)) return;
-    history.pushState(null, '', location.pathname + location.search);
+    clean();
     game = fresh();
     go('table');
 }
@@ -78,8 +83,9 @@ function open() {
         const mine = recall(link.id);
         if (mine) return reveal({ a: mine, b: link.b });
         Object.assign(game, { view: 'redo', how: 'redo', b: link.b, id: link.id });
+        settle();
     }
-    if (link.kind === 'pair') { Object.assign(game, { view: 'result', how: 'pair', a: link.a, b: link.b }); render(); return appear(); }
+    if (link.kind === 'pair') { Object.assign(game, { view: 'result', how: 'pair', a: link.a, b: link.b }); settle(); render(); return appear(); }
     render();
 }
 
@@ -99,7 +105,7 @@ const VIEWS = {
     pass: () => ({ head: w.passH, text: w.passP, actions: [[w.passGo, () => secondTurn('pass'), 'main'], [w.again, another]] }),
     check: () => ({ head: w.checkH, text: w.checkP, shows: 'draft', actions: [[w.checkGo, together, 'main'], [w.edit, edit(game.draft)]] }),
     welcome: () => ({ head: w.welcomeH, text: w.welcomeP, actions: [[w.welcomeGo, () => secondTurn('remote'), 'main']] }),
-    own: () => ({ head: w.ownH, text: w.ownP, actions: [[w.ownSee, () => { history.replaceState(null, '', location.pathname + location.search); go('mine', { how: 'start' }); }, 'main'], [w.ownAnswer, () => secondTurn('pass')]] }),
+    own: () => ({ head: w.ownH, text: w.ownP, actions: [[w.ownSee, () => { clean(); go('mine', { how: 'start' }); }, 'main'], [w.ownAnswer, () => secondTurn('pass')]] }),
     done: () => ({ head: w.doneH, text: w.doneP, shows: 'b', actions: [[w.reply, () => send(w.replyText, replyLink(game.id, game.b)), 'main'], [w.copy, () => copy(replyLink(game.id, game.b))], [w.print, () => openPrint('done')], [w.edit, edit(game.b)]] }),
     redo: () => ({ head: w.redoH, text: w.redoP, actions: [[w.redoGo, () => go('table', { draft: blank() }), 'main']] }),
     result: () => ({ head: w[compare(game.a, game.b)], ask: w[QUESTION[compare(game.a, game.b)]], shows: 'ab', legend: true, actions: [[w.sharePair, () => send(w.pairText, pairLink(game.a, game.b)), 'main'], [w.printPair, () => openPrint('result')], [w.list, listMarks], [w.again, another]] }),
@@ -370,9 +376,9 @@ $('guide-close').onclick = () => $('guide').close();
 $('forget').onclick = async () => {
     if (!await sure(w.forgetAsk, w.yes, w.no)) return;
     forget(); $('guide').close();
-    history.replaceState(null, '', location.pathname + location.search);
-    game = fresh(); render();
+    startOver();
 };
+function startOver() { dropPrint(); clean(); game = fresh(); render(); }
 // Our own question: some in-app browsers answer No to confirm() without showing it.
 function sure(question, yes, no) {
     const box = $('sure');
@@ -382,7 +388,9 @@ function sure(question, yes, no) {
 }
 $('sure-yes').onclick = () => $('sure').close('yes');
 $('sure-no').onclick = () => $('sure').close();
-addEventListener('hashchange', open);
+addEventListener('hashchange', (e) => { if (new URL(e.newURL).hash === location.hash) open(); });   // otherwise it was already read and cleaned
 addEventListener('popstate', open);
+addEventListener('pageshow', (e) => { if (e.persisted && saveGame(loadGame())) open(); });   // a page the browser kept whole: what is kept now decides, not what it remembers
+onErased(() => { for (const box of ['sure', 'guide']) if ($(box).open) $(box).close(); startOver(); });   // erased from another tab
 document.fonts?.ready.then(draw);
 open();
