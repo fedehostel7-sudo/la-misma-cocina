@@ -85,7 +85,8 @@ function open() {
 
 // ---- Views ---------------------------------------------------------------------------------
 // shows: which memories the board may draw. Anything else never reaches the page.
-const url = (hash) => location.origin + location.pathname + hash;
+// An invitation opens in the language it was written in. An answer opens in the reader's own.
+const url = (hash) => location.origin + location.pathname + (hash.startsWith('#1i-') ? '?lang=' + lang : '') + hash;
 const same = (field) => game.draft[field] > 0 && [field === 'window' && game.draft.window === NO_WINDOW ? w.sameNone : w.same, () => mark(field, game.draft[field]), 'main'];
 const touches = () => matchMedia('(pointer: coarse)').matches;
 const VIEWS = {

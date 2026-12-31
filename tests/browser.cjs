@@ -65,7 +65,7 @@ const tests = {
         await play(A, [12, 2, 3]); await until(A, 'Así te la acordás vos');
         await click(A, 'Invitar por mensaje'); await click(A, 'Mandar');
         const invite = (await A.evaluate(() => shared[0])).url;
-        assert.match(invite, /#1i-[0-9a-z]{8}$/);
+        assert.equal(invite.replace(/[0-9a-z]{8}$/, ''), base + '?lang=es#1i-');
         assert.ok(!(await A.evaluate(() => shared[0].text)).match(/centro|izquierda/));
 
         const B = await open(phone('iPhone 13'), invite.slice(base.length));
@@ -239,6 +239,64 @@ const tests = {
         }));
         await play(p, [12, 2, 3]); await until(p, 'Así te la acordás vos'); await click(p, 'Invitar por mensaje'); await click(p, 'Copiar el enlace');
         assert.match(await p.inputValue('#link'), /#1i-/); assert.match(await p.textContent('#note'), /apretado/);
+        return [p];
+    },
+    async 'an invitation opens in the language it was written in, an answer in the reader’s own'() {
+        const A = await open({ ...phone('iPhone 13'), locale: 'en-US' });
+        await play(A, [12, 2, 3], tap, ['Where was the table?', 'Where did the light come in?', 'Where did you sit?']); await until(A, 'This is how you remember it');
+        const buttons = A.locator('#actions button'); await buttons.first().click(); await A.waitForTimeout(400); await A.locator('#actions .main').click();
+        await A.waitForFunction(() => shared.length); const invite = (await A.evaluate(() => shared[0])).url; assert.match(invite, /\?lang=en#1i-/);
+        const B = await open(phone('iPhone 13'), invite.slice(base.length)); assert.equal(await B.getAttribute('html', 'lang'), 'en');
+        await B.click('#language'); await click(B, 'Hacer la mía'); await play(B, [13, 8, 2]); await until(B, 'Listo. Ahora mandásela'); await click(B, 'Mandar mi respuesta');
+        const reply = (await B.evaluate(() => shared[0])).url; assert.match(reply, /\/#1r-/);
+        const back = await open(A.context(), reply.slice(base.length)); assert.equal(await back.getAttribute('html', 'lang'), 'en');
+        return [A, B, back];
+    },
+    async 'reloading halfway keeps the marks already made'() {
+        const p = await open(phone('iPhone 13'));
+        await tap(p, tableAt(12)); await until(p, '¿Por dónde entraba la luz?');
+        await p.reload(); await p.waitForSelector('#actions button'); assert.equal(await head(p), '¿Por dónde entraba la luz?'); assert.ok((await pixels(p)).gold > 50);
+        await tap(p, WIN[2]); await until(p, '¿Dónde te sentabas?'); await p.reload(); await p.waitForSelector('#actions button'); assert.equal(await head(p), '¿Dónde te sentabas?');
+        return [p];
+    },
+    async 'on a computer the print is downloaded'() {
+        const { pairLink } = await import('../js/memory.js');
+        const p = await open({ viewport: { width: 1366, height: 768 }, acceptDownloads: true }, pairLink({ table: 12, window: 2, seat: 3 }, { table: 13, window: 8, seat: 2 }), (page) => page.addInitScript(() => { navigator.canShare = () => false; }));
+        await click(p, 'Guardar la lámina'); await p.waitForSelector('#print[src^=blob]');
+        const [file] = await Promise.all([p.waitForEvent('download'), click(p, 'Guardar imagen')]);
+        assert.equal(file.suggestedFilename(), 'la-misma-cocina.png');
+        const png = fs.readFileSync(await file.path()); assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1600, 2000]);
+        return [p];
+    },
+    async 'text is easy to read against its background'() {
+        const p = await open(phone('iPhone 13')); await play(p, [12, 2, 3], tap); await until(p, 'Así te la acordás vos'); await p.click('#help');
+        const low = await p.evaluate(() => {
+            const rgb = (c) => c.match(/[\d.]+/g).map(Number), light = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+            const behind = (e) => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] === 1) return c; } return [255, 255, 255]; };
+            const found = [];
+            for (const e of document.querySelectorAll('body *')) {
+                if (e.closest('noscript, script') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.disabled || !e.getClientRects().length) continue;
+                const [a, b] = [light(rgb(getComputedStyle(e).color)), light(behind(e))].sort((x, y) => y - x), ratio = (a + .05) / (b + .05);
+                if (ratio < 4.5) found.push(`${e.textContent.trim().slice(0, 30)}: ${ratio.toFixed(2)}`);
+            }
+            return found;
+        });
+        assert.deepEqual(low, []);
+        return [p];
+    },
+    async 'zoomed to 200 % and 400 % nothing is lost sideways'() {
+        const pages = [];
+        for (const [width, height] of [[683, 384], [320, 256]]) {   // 1366 × 768 at 200 %, 1280 × 1024 at 400 %
+            const p = await open({ viewport: { width, height } }); pages.push(p); assert.ok(await fits(p));
+            await click(p, 'No me acuerdo'); await until(p, '¿Por dónde entraba la luz?'); assert.ok(await fits(p));
+            await p.click('#help'); assert.ok(await p.evaluate(() => { const d = document.getElementById('guide'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && d.scrollWidth <= d.clientWidth; }));
+            await p.keyboard.press('Escape'); assert.equal(await p.evaluate(() => document.activeElement.id), 'help');
+        }
+        return pages;
+    },
+    async 'with reduced motion nothing on the page is animated'() {
+        const p = await open({ ...phone('iPhone 13'), reducedMotion: 'reduce' }); await tap(p, tableAt(13)); await until(p, '¿Por dónde entraba la luz?');
+        assert.equal(await p.evaluate(() => document.getAnimations().length), 0);
         return [p];
     },
     async 'broken link, language change halfway, sideways and small screens'() {

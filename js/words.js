@@ -4,7 +4,7 @@ const side = { es: ['contra la izquierda', 'a la izquierda', 'en el medio', 'a l
 
 export const WORDS = {
     es: {
-        other: 'EN', otherLabel: 'Switch to English', title: 'La misma cocina',
+        other: 'EN', otherLabel: 'EN: switch to English', title: 'La misma cocina',
         step: (n) => `${n} de 3`, second: 'Segunda persona',
         help: 'Cómo se juega', back: 'Volver', close: 'Cerrar',
         board: 'Plano de la cocina vista desde arriba. La puerta está abajo.',
@@ -17,7 +17,7 @@ export const WORDS = {
         seatP: 'Arrastrá la silla o tocá el lado donde te sentabas.',
         forgot: 'No me acuerdo', noWindow: 'No había ventana', same: 'Dejarla así', sameNone: 'Dejarla sin ventana', lose: 'Este dibujo no lo mandaste ni lo guardaste. Si empezás otra cocina, se borra.',
         emptyH: 'Falta una marca', emptyP: 'Con la mesa o la ventana alcanza. Lo demás puede quedar en blanco.', emptyGo: 'Marcar la mesa',
-        mineH: 'Así te la acordás vos', mineP: '¿Y quien se sentaba con vos? Va a contestar sin ver esto.',
+        mineH: 'Así te la acordás vos', mineP: '¿Y la persona que se sentaba con vos? Va a contestar sin ver esto.',
         invite: 'Invitar por mensaje', pass: 'Pasar el teléfono', print: 'Guardar lámina', edit: 'Corregir',
         inviteH: 'Decile qué cocina es', inviteP: 'Por ejemplo, «la de la abuela, entrando por el patio». Tu dibujo se queda en este aparato: en el enlace no viaja.',
         inviteText: '¿Te acordás de la cocina igual que yo? Marcá la mesa, la luz y tu silla. Yo ya hice la mía, y las vemos juntas cuando me contestes.',
@@ -32,7 +32,7 @@ export const WORDS = {
         redoH: 'Te contestaron', redoP: 'Tu dibujo no está en este aparato. Hacelo de nuevo, de memoria, y ahí se abren los dos.', redoGo: 'Hacer la mía',
         identical: 'Hasta la silla coincidió.', twoTables: 'Dos mesas para una cocina.', oppositeLight: 'La misma mesa. La luz, de dos lados.', oppositeLightNear: 'Casi la misma mesa. La luz, de dos lados.',
         otherWindow: 'La misma mesa. Otra ventana.', otherWindowNear: 'Casi la misma mesa. Otra ventana.', ownSeats: 'Cada cual en su silla.', gaps: 'Dos maneras de acordarse.', alike: 'Se la acuerdan igual.', sameTable: 'La misma mesa.', sameTableNear: 'Casi la misma mesa.', sameLight: 'La luz entraba por el mismo lado.', noWindows: 'Una cocina sin ventana.', oneWindow: 'La misma mesa. Con ventana y sin ventana.', oneWindowNear: 'Casi la misma mesa. Con ventana y sin ventana.',
-        askTable: '¿Qué había siempre sobre la mesa?', askYear: '¿En qué año la está viendo cada uno?', askLight: '¿A qué hora se la acuerda cada uno?', askSeat: '¿Quién se sentaba enfrente?', askSound: '¿Qué se escuchaba desde la puerta?',
+        askTable: '¿Qué había siempre sobre la mesa?', askYear: '¿De qué año es la cocina que recuerda cada uno?', askLight: '¿Qué hora del día recuerda cada uno?', askSeat: '¿Quién se sentaba enfrente?', askSound: '¿Qué se escuchaba desde la puerta?',
         first: 'La primera', answer: 'La respuesta', only: 'Un recuerdo',
         sharePair: 'Mandar las dos', pairText: 'Las dos cocinas, juntas.', printPair: 'Guardar la lámina', list: 'Ver las marcas', again: 'Otra cocina',
         table: 'Mesa', window: 'Luz', seat: 'Silla', blank: 'en blanco', none: 'sin ventana',
@@ -49,7 +49,7 @@ export const WORDS = {
         seats: ['', 'del lado del fondo', 'del lado derecho', 'del lado de la puerta', 'del lado izquierdo']
     },
     en: {
-        other: 'ES', otherLabel: 'Cambiar a español', title: 'The Same Kitchen',
+        other: 'ES', otherLabel: 'ES: cambiar a español', title: 'The Same Kitchen',
         step: (n) => `${n} of 3`, second: 'Second person',
         help: 'How it works', back: 'Back', close: 'Close',
         board: 'Plan of the kitchen seen from above. The door is at the bottom.',

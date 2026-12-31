@@ -30,7 +30,7 @@ Drag or tap. Leave blank what you don’t remember. Then pass the phone, or send
 
 ## The second person cannot peek
 
-An invitation link contains a random number and nothing else. The first drawing stays on the first phone. The second person’s answer travels back in a link, and only there do the two drawings meet.
+An invitation link carries a random number and the language it was written in, and nothing else. The first drawing stays on the first phone. The second person’s answer travels back in a link, and only there do the two drawings meet.
 
 If the first phone no longer has its drawing (Safari may clear it after a week without a visit), it asks for it again before opening the answer. On a shared phone, the first drawing is covered until the second is finished.
 
@@ -62,7 +62,7 @@ Dos personas que compartieron una cocina marcan dónde estaba la mesa, por dónd
 
 Sirve para hermanos, compañeros de casa, parejas, abuelos y nietos, y para talleres de memoria. Nadie gana y ningún dibujo es el correcto. Anda en el navegador del teléfono o de la computadora, gratis y sin cuenta.
 
-**La segunda persona no puede espiar.** El enlace de invitación lleva un número al azar y nada más. El primer dibujo se queda en el primer teléfono. La respuesta vuelve en otro enlace y recién ahí se juntan. No hay servidor que guarde nada.
+**La segunda persona no puede espiar.** El enlace de invitación lleva un número al azar y el idioma en que se escribió, y nada más. El primer dibujo se queda en el primer teléfono. La respuesta vuelve en otro enlace y recién ahí se juntan. No hay servidor que guarde nada.
 
 **En un taller o una clase.** De a dos. Acuerden qué cocina es y desde qué puerta se mira, nada más. Cada uno marca solo. Abran las dos y dejen que la pregunta de la pantalla empiece la charla. No corrijan a nadie: es una conversación, no una prueba de memoria. Es la primera versión y todavía no se probó en un taller.
 
