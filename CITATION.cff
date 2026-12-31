@@ -3,6 +3,7 @@ message: "To cite this work / Para citar esta obra"
 title: "La misma cocina / The Same Kitchen"
 type: software
 version: 1.0.0
+date-released: 2026-12-31
 license: MIT
 authors:
   - family-names: "Rodríguez Páez"
