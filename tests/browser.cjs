@@ -85,7 +85,7 @@ const tests = {
         const both = await pixels(back); assert.ok(both.gold > 50 && both.blue > 50);
         await click(back, 'Mandar las dos');
         const pair = (await back.evaluate(() => shared[0])).url;
-        assert.equal(pair, back.url());
+        assert.match(pair, /#1p-[0-9a-z]{7}$/); assert.equal(new URL(back.url()).hash, '');   // the link is made on request; the address keeps nothing
         const last = await open(phone('iPhone 13'), pair.slice(base.length) );
         assert.equal(await head(last), 'Casi la misma mesa. La\u00a0luz, de\u00a0dos\u00a0lados.');
         await click(last, 'Ver las marcas');
@@ -162,6 +162,64 @@ const tests = {
         await p.click('#forget'); await click(p, 'Sí, borrar'); await until(p, '¿Dónde estaba la mesa?'); assert.equal(await left(), 0);
         await p.reload(); await p.waitForSelector('#actions button'); assert.equal(await head(p), '¿Dónde estaba la mesa?');
         return [p];
+    },
+    async 'after erasing, Back and Forward do not bring the pair back'() {
+        const same = 'Hasta la silla coincidió.', p = await open(phone('iPhone 13'), '?lang=es');
+        const loaded = () => p.waitForSelector('#actions button'), hash = () => new URL(p.url()).hash;
+        const erase = async () => { await p.click('#help'); await p.click('#forget'); assert.match(await p.textContent('#sure-text'), /navegador.*descargadas.*enlaces/); await click(p, 'Sí, borrar'); await until(p, '¿Dónde estaba la mesa?'); };
+        const nothing = async (when) => {
+            assert.equal(await head(p), '¿Dónde estaba la mesa?', when); assert.doesNotMatch(await everythingOnPage(p), /coincidió|#1p-/, when);
+            assert.deepEqual(await p.evaluate(() => [location.hash, localStorage.length, sessionStorage.length]), ['', 0, 0], when);
+        };
+        const travel = async () => {
+            for (const go of ['back', 'forward']) {
+                await p[go === 'back' ? 'goBack' : 'goForward']({ waitUntil: 'commit', timeout: 3000 }).catch(() => { /* nowhere to go */ }); await p.waitForTimeout(400);
+                if (!p.url().startsWith(base)) await p.goForward();   // Back left the page altogether
+                await loaded(); await nothing(go);
+            }
+        };
+        const pass = async () => { await play(p, [3, 8, 4], tap); await until(p, 'Así te la acordás vos'); await click(p, 'Pasar el teléfono'); await click(p, 'Ya lo tengo'); await play(p, [3, 8, 4], tap); await until(p, '¿Así era?'); await click(p, 'Ver las dos juntas'); await until(p, same); };
+
+        await pass(); assert.equal(hash(), '');
+        await p.reload(); await loaded(); assert.equal(await head(p), same, 'a reload keeps the pair');
+        await erase(); await nothing('erased'); await travel(); await p.reload(); await loaded(); await nothing('reloaded');
+        await pass(); await click(p, 'Otra cocina'); await until(p, '¿Dónde estaba la mesa?'); await erase(); await travel();   // the way the fault was found
+        await p.evaluate(() => { location.hash = '#1p-384384h'; }); await until(p, same);   // a pair that arrives by link
+        assert.equal(hash(), ''); await p.reload(); await loaded(); assert.equal(await head(p), same);
+        await erase(); await travel();
+        return [p];
+    },
+    async 'an answer leaves no marks in the address, and erasing in one tab reaches the others'() {
+        const { replyLink } = await import('../js/memory.js');
+        const p = await open(phone('iPhone 13'), replyLink('abcd2345', { table: 13, window: 8, seat: 2 })), other = await open(p.context(), '#1p-384384h');
+        assert.equal(new URL(p.url()).hash, ''); await p.reload(); await p.waitForSelector('#actions button'); assert.equal(await head(p), 'Te contestaron');
+        assert.equal(await head(other), 'Hasta la silla coincidió.');
+        await p.click('#help'); await p.click('#forget'); await click(p, 'Sí, borrar');
+        await until(other, '¿Dónde estaba la mesa?'); assert.equal(await other.evaluate(() => sessionStorage.length), 0);
+        await other.reload(); await other.waitForSelector('#actions button'); assert.equal(await head(other), '¿Dónde estaba la mesa?');
+        return [p, other];
+    },
+    async 'a page the browser kept in memory does not bring the pair back'() {
+        const p = await open(phone('iPhone 13'), '#1p-384384h'); assert.equal(await head(p), 'Hasta la silla coincidió.');
+        await p.evaluate(() => { sessionStorage.clear(); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });   // erased meanwhile, further on in the same tab
+        assert.equal(await head(p), '¿Dónde estaba la mesa?');
+        return [p];
+    },
+    async 'without storage, a pair that arrived still survives a reload'() {
+        const p = await open(phone('iPhone 13'), '#1p-384384h', (page) => page.addInitScript(() => { for (const s of ['localStorage', 'sessionStorage']) Object.defineProperty(window, s, { get() { throw new Error('blocked'); } }); }));
+        await p.reload(); await p.waitForSelector('#actions button'); assert.equal(await head(p), 'Hasta la silla coincidió.');
+        return [p];
+    },
+    async 'whoever answers is told how to see both, and the questions fit a small screen'() {
+        const pages = [];
+        for (const [lang, word, table, light, seat, done, go] of [['es', /toque «Mandar las dos»/, '¿Dónde estaba la mesa?', '¿Por dónde entraba la luz?', '¿Dónde te sentabas?', 'Listo. Ahora mandásela', 'Hacer la mía'], ['en', /tap “Send both”/, 'Where was the table?', 'Where did the light come in?', 'Where did you sit?', 'Done. Now send it back', 'Make mine']]) {
+            const p = await open({ viewport: { width: 320, height: 568 }, hasTouch: true }, '?lang=' + lang + '#1i-abcd2345'); pages.push(p);
+            await click(p, go); await play(p, [13, 8, 2], tap, [table, light, seat]); await until(p, done);
+            assert.match(await p.textContent('#text'), word); assert.ok(await fits(p));
+            await p.click('#help'); await p.click('#forget');
+            assert.ok(await p.evaluate(() => { const d = document.getElementById('sure'), r = d.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && d.scrollHeight <= d.clientHeight && d.scrollWidth <= d.clientWidth; }));
+        }
+        return pages;
     },
     async 'same window: both colours stay'() {
         const { pairLink } = await import('../js/memory.js');

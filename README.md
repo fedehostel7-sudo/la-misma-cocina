@@ -36,6 +36,8 @@ If the first phone no longer has its drawing (Safari may clear it after a week w
 
 There is no server to store anything. The page is a handful of static files, its code has no way to send your marks out, its security policy forbids it too, and what comes after the `#` in a link is never sent to the host. The answer and the finished pair do travel inside their links, so anyone who has one of those can open it.
 
+The page takes the drawings out of its own address as soon as it has read them, and it makes the link to both only when you tap *Send both*. On a shared tablet, *?* › *Erase what is kept on this device* clears the drawings, and the browser’s Back and Forward buttons do not bring them back. It cannot reach downloaded images or links that someone already saved or shared.
+
 ## Run it, change it
 
 No build and no dependencies.
@@ -63,6 +65,10 @@ Dos personas que compartieron una cocina marcan dónde estaba la mesa, por dónd
 Sirve para hermanos, compañeros de casa, parejas, abuelos y nietos, y para talleres de memoria. Nadie gana y ningún dibujo es el correcto. Anda en el navegador del teléfono o de la computadora, gratis y sin cuenta.
 
 **La segunda persona no puede espiar.** El enlace de invitación lleva un número al azar y el idioma en que se escribió, y nada más. El primer dibujo se queda en el primer teléfono. La respuesta vuelve en otro enlace y recién ahí se juntan. No hay servidor que guarde nada.
+
+**Quién puede abrir los enlaces.** La invitación no lleva tu dibujo. La respuesta y la lámina conjunta sí llevan marcas en el enlace. Quien reciba uno de esos enlaces puede abrir lo que contiene.
+
+**En una tableta compartida.** «?» y «Borrar lo guardado en este aparato» limpian los dibujos, y los botones Atrás y Adelante del navegador no los traen de vuelta. Las imágenes descargadas y los enlaces que alguien ya guardó o compartió siguen funcionando.
 
 **En un taller o una clase.** De a dos. Acuerden qué cocina es y desde qué puerta se mira, nada más. Cada uno marca solo. Abran las dos y dejen que la pregunta de la pantalla empiece la charla. No corrijan a nadie: es una conversación, no una prueba de memoria. Es la primera versión y todavía no se probó en un taller.
 
