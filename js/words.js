@@ -5,12 +5,13 @@ const side = { es: ['contra la izquierda', 'a la izquierda', 'en el medio', 'a l
 export const WORDS = {
     es: {
         other: 'EN', otherLabel: 'EN: switch to English', title: 'La misma cocina',
-        step: (n) => `${n} de 3`, second: 'Segunda persona',
+        step: (n, total = 3) => `${n} de ${total}`, second: 'Segunda persona',
         help: 'Cómo se juega', back: 'Volver', close: 'Cerrar',
         board: 'Plano de la cocina vista desde arriba. La puerta está abajo.',
         tableH: '¿Dónde estaba la mesa?',
         tableP: 'Pensá en una cocina compartida. La marcás vos y después la otra persona, sin ver la tuya. Desde la puerta, arrastrá la mesa o tocá dónde estaba.',
         tablePB: 'Es la cocina que te nombraron. Mirando desde la puerta, arrastrá la mesa o tocá dónde estaba.',
+        lastLight: 'Marcá la luz en la pared. Como dejaste la mesa en blanco, dejamos la silla en blanco también.',
         windowH: '¿Por dónde entraba la luz?',
         windowP: 'Recorré las paredes hasta que la luz entre como te acordás.',
         seatH: '¿Dónde te sentabas?',
@@ -40,8 +41,10 @@ export const WORDS = {
         printFail: 'No se pudo armar la imagen. Hacé una captura del dibujo.', save: 'Guardar imagen', printAlt: 'Lámina con el dibujo de la cocina',
         brokenH: 'A este enlace le falta una parte', brokenP: 'Pedí que te lo manden otra vez, entero.', start: 'Empezar una cocina',
         helpH: 'Una cocina, dos memorias',
-        helpList: ['Elegí una cocina que compartiste con alguien. Decile cuál es y desde qué puerta se mira, nada más.', 'Cada uno marca por su lado la mesa, la luz y su silla. Lo que no te acuerdes queda en blanco.', 'Cuando están las dos, se ven juntas. Ninguna está bien ni mal.'],
-        privacy: 'Sin cuenta. Tu dibujo se guarda solo en este aparato, no en un servidor. La respuesta y las dos juntas viajan dentro del enlace: quien lo tenga puede abrirlas.', forget: 'Borrar lo guardado en este aparato', forgetAsk: 'Se borran los dibujos que la aplicación guarda en este navegador. Si mandaste una invitación, vas a tener que hacer el tuyo otra vez. Las imágenes descargadas y los enlaces que ya guardaste o compartiste siguen funcionando. ¿Los borramos?', yes: 'Sí, borrar', no: 'No',
+        helpList: ['Elegí una cocina que compartiste con alguien. Decile cuál es y desde qué puerta se mira, nada más.', 'Cada uno marca por su lado la mesa, la luz y su silla. Lo que no te acuerdes queda en blanco.', 'Cuando están las dos, se ven juntas. Ninguna está bien ni mal.', 'Con teclado, usá Tab para entrar al plano, las flechas para moverte y Enter o Espacio para elegir.'],
+        privacy: 'Sin cuenta. Si el navegador lo permite, guarda el dibujo en este aparato. La respuesta y las dos juntas viajan dentro del enlace: quien lo tenga puede abrirlas.', forget: 'Borrar lo guardado en este aparato', forgetAsk: 'Se borran los dibujos que la aplicación guarda en este navegador. Si mandaste una invitación, vas a tener que hacer el tuyo otra vez. Las imágenes descargadas y los enlaces que ya guardaste o compartiste siguen funcionando. ¿Los borramos?', yes: 'Sí, borrar', no: 'No',
+        eraseError: 'No pudimos confirmar el borrado en este navegador. Volvé a intentarlo antes de pasar el aparato.',
+        retryErase: 'Volver a borrar',
         by: 'Una obra de Federico Rodríguez Páez', code: 'Código abierto',
         place: (t) => `${back.es[t.row]}, ${side.es[t.col]}`,
         walls: { left: 'pared izquierda', back: 'pared del fondo', right: 'pared derecha', door: 'pared de la puerta' },
@@ -50,12 +53,13 @@ export const WORDS = {
     },
     en: {
         other: 'ES', otherLabel: 'ES: cambiar a español', title: 'The Same Kitchen',
-        step: (n) => `${n} of 3`, second: 'Second person',
+        step: (n, total = 3) => `${n} of ${total}`, second: 'Second person',
         help: 'How it works', back: 'Back', close: 'Close',
         board: 'Plan of the kitchen seen from above. The door is at the bottom.',
         tableH: 'Where was the table?',
         tableP: 'Think of a kitchen you shared. You mark it first; then they do, without seeing yours. Looking in from the door, drag the table or tap where it stood.',
         tablePB: 'It’s the kitchen they told you about. Looking in from the door, drag the table or tap where it stood.',
+        lastLight: 'Mark the light on the wall. Since you left the table blank, we’ll leave the chair blank too.',
         windowH: 'Where did the light come in?',
         windowP: 'Slide along the walls until the light falls the way you remember.',
         seatH: 'Where did you sit?',
@@ -85,8 +89,10 @@ export const WORDS = {
         printFail: 'The image could not be made. Take a screenshot of the drawing.', save: 'Save image', printAlt: 'Print with the drawing of the kitchen',
         brokenH: 'Part of this link is missing', brokenP: 'Ask them to send the whole link again.', start: 'Start a kitchen',
         helpH: 'One kitchen, two memories',
-        helpList: ['Pick a kitchen you shared with someone. Tell them which one and which door you look in from, nothing else.', 'Each of you marks the table, the light and your own chair. Leave blank what you don’t remember.', 'Once there are two, you see them together. Neither is right or wrong.'],
-        privacy: 'No account. Your drawing is kept only on this device, not on a server. The answer, and the two together, travel inside the link: whoever has it can open them.', forget: 'Erase what is kept on this device', forgetAsk: 'This erases the drawings the app keeps in this browser. If you sent an invitation, you’ll have to make yours again. Downloaded images, and links you already saved or shared, will still work. Erase them?', yes: 'Yes, erase', no: 'No',
+        helpList: ['Pick a kitchen you shared with someone. Tell them which one and which door you look in from, nothing else.', 'Each of you marks the table, the light and your own chair. Leave blank what you don’t remember.', 'Once there are two, you see them together. Neither is right or wrong.', 'Press Tab to enter the plan, use the arrow keys to move and press Enter or Space to choose.'],
+        privacy: 'No account. If storage is available, the drawing stays on this device. The answer, and the two together, travel inside the link: whoever has it can open them.', forget: 'Erase what is kept on this device', forgetAsk: 'This erases the drawings the app keeps in this browser. If you sent an invitation, you’ll have to make yours again. Downloaded images, and links you already saved or shared, will still work. Erase them?', yes: 'Yes, erase', no: 'No',
+        eraseError: 'We could not confirm erasure in this browser. Try again before passing the device on.',
+        retryErase: 'Try erasing again',
         by: 'A work by Federico Rodríguez Páez', code: 'Open source',
         place: (t) => `${back.en[t.row]}, ${side.en[t.col]}`,
         walls: { left: 'left wall', back: 'back wall', right: 'right wall', door: 'door wall' },
@@ -97,7 +103,7 @@ export const WORDS = {
 
 export function pickLanguage(search, languages) {
     const asked = new URLSearchParams(search).get('lang');
-    if (asked && WORDS[asked]) return asked;
+    if (asked && Object.keys(WORDS).includes(asked)) return asked;
     return (languages[0] || '').toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 export const QUESTION = { identical: 'askSeat', twoTables: 'askYear', oppositeLight: 'askLight', oppositeLightNear: 'askLight', otherWindow: 'askYear', otherWindowNear: 'askYear', ownSeats: 'askTable', gaps: 'askSound', alike: 'askTable', sameTable: 'askTable', sameTableNear: 'askTable', sameLight: 'askTable', noWindows: 'askSound', oneWindow: 'askYear', oneWindowNear: 'askYear' };

@@ -82,3 +82,12 @@ test('the page cannot send anything anywhere', () => {
     assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /connect-src 'none'/);
     for (const f of readdirSync(new URL('../js/', import.meta.url))) assert.doesNotMatch(readFileSync(new URL('../js/' + f, import.meta.url), 'utf8'), /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|cookie|innerHTML/);
 });
+
+test('the inline retry can run under the page content policy', async () => {
+    const { createHash } = await import('node:crypto');
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+    const digest = createHash('sha256').update(source).digest('base64');
+    assert.ok(html.includes("'sha256-" + digest + "'"));
+    assert.doesNotMatch(html, /unsafe-inline/);
+});

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7TguFkRtHyC6h6st968xLYb2g6s7O7VhvnA8bctM6HE='; style-src 'self'; font-src 'self'; img-src 'self' blob:; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>La misma cocina · The Same Kitchen</title>
 <meta name="description" content="Dos personas recuerdan la misma cocina, cada una por su lado. Después se ven juntas. / Two people remember the same kitchen, each on their own. Then they see both together.">
 <meta name="theme-color" content="#0b0a09">
@@ -18,9 +18,36 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/fraunces-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<script type="module" src="js/app.js"></script>
+<script type="module">// A failed dependency must leave the invitation intact and a way to try again.
+const entry = document.getElementById('entry');
+const q = new URLSearchParams(location.search).get('lang');
+const es = (q === 'en' || q === 'es' ? q : navigator.language.slice(0, 2)) === 'es';
+document.documentElement.lang = es ? 'es' : 'en';
+const status = document.getElementById('loading');
+const retry = document.getElementById('retry');
+status.textContent = es ? 'Abriendo la cocina…' : 'Opening the kitchen…';
+retry.textContent = es ? 'Volver a intentar' : 'Try again';
+retry.onclick = () => location.reload();
+function failed() {
+    status.textContent = es ? 'La cocina tardó en abrir. Podés volver a intentar con este enlace.' : 'The kitchen is taking a while. Try this link again.';
+    retry.hidden = false;
+}
+retry.hidden = true;
+const timeout = setTimeout(failed, 12000);
+import('./js/app.js').then(() => {
+    clearTimeout(timeout);
+    entry.remove();
+    document.body.removeAttribute('data-loading');
+    dispatchEvent(new Event('kitchen-ready'));
+}, () => { clearTimeout(timeout); failed(); });
+</script>
 </head>
-<body>
+<body data-loading>
+<div id="entry">
+  <strong>La misma cocina</strong>
+  <p id="loading" role="status">Abriendo… / Opening…</p>
+  <button id="retry" hidden>Recargar / Reload</button>
+</div>
 <header>
   <button id="name" class="plain"></button>
   <span>
@@ -45,7 +72,7 @@
   </div>
   <div id="actions"></div>
   <div id="marks" hidden></div>
-  <input id="link" readonly hidden>
+  <input id="link" autocomplete="off" aria-describedby="note" readonly hidden>
   <p id="note" role="status"></p>
 </main>
 <noscript><p class="noscript">Para dibujar la cocina hace falta JavaScript. / Drawing the kitchen needs JavaScript.</p></noscript>

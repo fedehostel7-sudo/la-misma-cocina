@@ -1,8 +1,8 @@
 import { WINDOWS, NO_WINDOW, spot, isValid, compare, newId, inviteLink, replyLink, pairLink, readLink } from './memory.js';
 import { drawKitchen, ROOM, tableCentre, windowCentre, seatCentre, nearestTable, nearestWindow, nearestSeat } from './kitchen.js';
 import { WORDS, QUESTION, pickLanguage } from './words.js';
-import { recall, keep, forget, saveGame, loadGame, onErased } from './store.js';
-import { makePrint } from './print.js';
+import { recall, keep, forget, saveGame, loadGame, connect } from './store.js';
+
 
 const $ = (id) => document.getElementById(id);
 const board = $('board'), canvas = $('canvas'), spots = $('spots');
@@ -13,7 +13,7 @@ let w = WORDS[lang];
 // how: 'start' the first person · 'pass' second person on the same phone · 'remote' second person
 // through an invitation · 'redo' first person whose drawing is not on this phone.
 const fresh = () => ({ view: 'table', turn: 'a', how: 'start', id: null, a: null, b: null, draft: { table: 0, window: 0, seat: 0 }, before: null });
-let game = fresh(), sending = false;
+let game = fresh(), sending = false, revision = 0;
 
 // ---- Going from one view to the next -------------------------------------------------------
 // The drawings live in this tab, not in the address: an address stays in the history after they are erased.
@@ -27,7 +27,8 @@ function go(view, change = {}) {
     Object.assign(game, change, { view });
     sending = false;
     if (view !== 'print') dropPrint();
-    saveGame({ ...game, hash: location.hash });
+    if (view === 'result') settle();
+    else saveGame({ ...game, hash: location.hash });
     render();
     $('heading').focus({ preventScroll: true });
     scrollTo(0, 0);
@@ -42,7 +43,6 @@ function finish() {
 }
 
 function reveal(pair) {
-    clean();
     go('result', { ...pair, how: 'pair' });
     appear();
 }
@@ -97,11 +97,11 @@ const same = (field) => game.draft[field] > 0 && [field === 'window' && game.dra
 const touches = () => matchMedia('(pointer: coarse)').matches;
 const VIEWS = {
     table: () => ({ step: 1, head: w.tableH, text: game.turn === 'b' ? w.tablePB : w.tableP, live: 'table', shows: 'draft', actions: [same('table'), [w.forgot, () => mark('table', 0)], game.before && [w.back, leaveEdit]] }),
-    window: () => ({ step: 2, head: w.windowH, text: w.windowP, live: 'window', shows: 'draft', actions: [same('window'), [w.noWindow, () => mark('window', NO_WINDOW)], [w.forgot, () => mark('window', 0)], [w.back, back]] }),
+    window: () => ({ step: 2, head: w.windowH, text: game.draft.table ? w.windowP : w.lastLight, live: 'window', shows: 'draft', actions: [same('window'), [w.noWindow, () => mark('window', NO_WINDOW)], [w.forgot, () => mark('window', 0)], [w.back, back]] }),
     seat: () => ({ step: 3, head: w.seatH, text: w.seatP, live: 'seat', shows: 'draft', actions: [same('seat'), [w.forgot, () => mark('seat', 0)], [w.back, back]] }),
     empty: () => ({ head: w.emptyH, text: w.emptyP, actions: [[w.emptyGo, () => go('table'), 'main']] }),
     mine: () => ({ head: w.mineH, text: w.mineP, shows: 'a', actions: [[w.invite, invite, 'main'], [w.pass, () => go('pass')], [w.print, () => openPrint('mine')], [w.edit, edit(game.a)], [w.again, another]] }),
-    invite: () => ({ head: w.inviteH, text: w.inviteP, shows: 'a', actions: [[w.share, () => send(w.inviteText, inviteLink(game.id), waitNote()), 'main'], [w.copy, () => copy(inviteLink(game.id), waitNote())], [w.back, back], [w.again, another]] }),
+    invite: () => ({ head: w.inviteH, text: recall(game.id) ? w.inviteP : w.noStore, shows: 'a', actions: [[w.share, () => send(w.inviteText, inviteLink(game.id), waitNote()), 'main'], [w.copy, () => copy(inviteLink(game.id), waitNote())], [w.back, back], [w.again, another]] }),
     pass: () => ({ head: w.passH, text: w.passP, actions: [[w.passGo, () => secondTurn('pass'), 'main'], [w.again, another]] }),
     check: () => ({ head: w.checkH, text: w.checkP, shows: 'draft', actions: [[w.checkGo, together, 'main'], [w.edit, edit(game.draft)]] }),
     welcome: () => ({ head: w.welcomeH, text: w.welcomeP, actions: [[w.welcomeGo, () => secondTurn('remote'), 'main']] }),
@@ -115,13 +115,17 @@ const VIEWS = {
 function back() { go(BACK[game.view]); }
 
 function render() {
+    revision++;
+    sending = false;
+    $('link').value = '';
+    $('marks').replaceChildren();
     const v = VIEWS[game.view]();
     document.documentElement.lang = lang;
     document.title = w.title;
     $('name').textContent = w.title;
     $('help').setAttribute('aria-label', w.help);
     $('language').textContent = w.other; $('language').setAttribute('aria-label', w.otherLabel); $('language').lang = lang === 'es' ? 'en' : 'es';
-    $('step').textContent = v.step ? (game.turn === 'b' ? w.second + ' · ' : '') + w.step(v.step) : '';
+    $('step').textContent = v.step ? (game.turn === 'b' ? w.second + ' · ' : '') + w.step(v.step, v.live === 'window' && !game.draft.table ? 2 : 3) : '';
     $('heading').textContent = v.head;
     $('text').textContent = v.text || '';
     $('ask').textContent = v.ask || '';
@@ -315,13 +319,24 @@ function listMarks() {
 // ---- Sending -------------------------------------------------------------------------------
 async function send(text, hash, after = '') {
     if (sending) return;
+    const ticket = revision;
     if (!navigator.share) return copy(hash, after);
     sending = true;
-    try { await navigator.share({ text, url: url(hash) }); $('note').textContent = after; } catch (e) { if (e.name !== 'AbortError') await copy(hash, after); } finally { sending = false; }
+    try {
+        await navigator.share({ text, url: url(hash) });
+        if (ticket === revision) $('note').textContent = after;
+    } catch (e) {
+        if (ticket === revision && e.name !== 'AbortError') await copy(hash, after);
+    } finally { if (ticket === revision) sending = false; }
 }
 async function copy(hash, after = '') {
-    try { await navigator.clipboard.writeText(url(hash)); $('note').textContent = w.copied + ' ' + after; } catch {
-        $('note').textContent = w.manual;
+    const ticket = revision;
+    try {
+        await navigator.clipboard.writeText(url(hash));
+        if (ticket === revision) $('note').textContent = w.copied + ' ' + after;
+    } catch {
+        if (ticket !== revision) return;
+        $('note').textContent = [w.manual, after].filter(Boolean).join(' ');
         const field = $('link');
         field.value = url(hash); field.hidden = false; field.setAttribute('aria-label', w.manual);
         field.focus(); field.select();
@@ -330,7 +345,7 @@ async function copy(hash, after = '') {
 
 // ---- The print -----------------------------------------------------------------------------
 let print = null, printJob = 0;
-function dropPrint() { printJob++; if (print) URL.revokeObjectURL(print.src); print = null; $('print').removeAttribute('src'); $('print').hidden = true; }
+function dropPrint() { printJob++; if (print) URL.revokeObjectURL(print.src); print = null; $('print').alt = ''; $('print').removeAttribute('src'); $('print').hidden = true; }
 
 async function openPrint(from) {
     go('print', { from });
@@ -339,6 +354,8 @@ async function openPrint(from) {
     const a = from === 'done' ? null : game.a, b = from === 'mine' ? null : game.b;
     save.disabled = true; $('note').textContent = w.printBusy;
     try {
+        const { makePrint } = await import('./print.js');
+        if (job !== printJob) return;
         const blob = await makePrint({ a, b, title: w.title, sentence: both ? w[compare(a, b)] : w.mineH, legendA: both ? w.first : w.only, legendB: both ? w.answer : w.only });
         if (job !== printJob) return;
         print = { file: new File([blob], `${lang === 'es' ? 'la-misma-cocina' : 'the-same-kitchen'}.png`, { type: 'image/png' }), src: URL.createObjectURL(blob) };
@@ -375,10 +392,20 @@ $('help').onclick = () => {
 $('guide-close').onclick = () => $('guide').close();
 $('forget').onclick = async () => {
     if (!await sure(w.forgetAsk, w.yes, w.no)) return;
-    forget(); $('guide').close();
+    $('guide').close();
     startOver();
+    document.body.inert = true;
+    try {
+        if (!await forget()) {
+            $('note').textContent = w.eraseError;
+            const again = document.createElement('button');
+            again.className = 'plain under'; again.textContent = w.retryErase;
+            again.onclick = () => $('forget').click();
+            $('actions').append(again);
+        }
+    } finally { document.body.inert = false; }
 };
-function startOver() { dropPrint(); clean(); game = fresh(); render(); }
+function startOver() { finger = null; dropPrint(); clean(); game = fresh(); render(); }
 // Our own question: some in-app browsers answer No to confirm() without showing it.
 function sure(question, yes, no) {
     const box = $('sure');
@@ -388,9 +415,20 @@ function sure(question, yes, no) {
 }
 $('sure-yes').onclick = () => $('sure').close('yes');
 $('sure-no').onclick = () => $('sure').close();
+const checkStorage = await connect(() => {
+    for (const box of ['sure', 'guide']) if ($(box).open) $(box).close();
+    startOver();
+});
 addEventListener('hashchange', (e) => { if (new URL(e.newURL).hash === location.hash) open(); });   // otherwise it was already read and cleaned
 addEventListener('popstate', open);
-addEventListener('pageshow', (e) => { if (e.persisted && saveGame(loadGame())) open(); });   // a page the browser kept whole: what is kept now decides, not what it remembers
-onErased(() => { for (const box of ['sure', 'guide']) if ($(box).open) $(box).close(); startOver(); });   // erased from another tab
+// Keep the previous image covered when a suspended tab comes back.
+addEventListener('pagehide', () => { document.body.dataset.checking = ''; });
+addEventListener('pageshow', async (e) => {
+    if (!e.persisted) return;
+    if (!loadGame() && !location.hash) startOver();
+    try { await checkStorage(); open(); }
+    finally { delete document.body.dataset.checking; }
+});
+addEventListener('kitchen-ready', draw, { once: true });
 document.fonts?.ready.then(draw);
 open();

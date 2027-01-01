@@ -60,6 +60,175 @@ const everythingOnPage = (p) => p.evaluate(() => document.documentElement.outerH
 const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 const tests = {
+    async 'returning from another page respects erasure with and without a pair link'() {
+        const A = await open({ ...phone('iPhone 13'), reducedMotion: 'reduce' }, '?lang=es');
+        const B = await open(A.context(), '?lang=es'), result = 'Hasta la silla coincidió.';
+        const trip = async (erase) => {
+            await until(B, result);
+            assert.equal(new URL(B.url()).hash, '');
+            await B.goto(base + 'README.md');
+            if (erase) {
+                await A.click('#help'); await A.click('#forget'); await click(A, 'Sí, borrar');
+                await A.waitForFunction(() => !document.body.inert && !document.getElementById('sure').open && !document.getElementById('guide').open);
+            }
+            await B.goBack(); await B.waitForSelector('#actions button');
+            const wanted = erase ? '¿Dónde estaba la mesa?' : result;
+            await until(B, wanted);
+            await B.reload(); await B.waitForSelector('#actions button');
+            assert.equal(await head(B), wanted);
+            if (erase) assert.equal(await B.evaluate(() => sessionStorage.getItem('la-misma-cocina')), null);
+        };
+        await play(B, [3, 8, 4], tap); await until(B, 'Así te la acordás vos');
+        await click(B, 'Pasar el teléfono'); await click(B, 'Ya lo tengo'); await play(B, [3, 8, 4], tap);
+        await until(B, '¿Así era?'); await click(B, 'Ver las dos juntas');
+        assert.equal(await B.evaluate(() => shared.length), 0);
+        await trip(false); await trip(true);
+        await B.goto(base + '?lang=es#1p-384384h'); await trip(false); await trip(true);
+        return [A,B];
+    },
+    async 'a database that fails for a moment does not lose the drawing'() {
+        const p = await open({ ...phone('iPhone 13'), reducedMotion: 'reduce' });
+        await play(p, [3, 8, 4], tap); await until(p, 'Así te la acordás vos');
+        await p.evaluate(() => {
+            const open = IDBFactory.prototype.open; window.refused = 0;
+            IDBFactory.prototype.open = function (...a) { if (!window.refused++) throw new DOMException('lost', 'UnknownError'); return open.apply(this, a); };
+            dispatchEvent(new Event('focus'));
+        });
+        await p.waitForFunction(() => window.refused > 1); await p.waitForTimeout(400);
+        assert.equal(await head(p), 'Así te la acordás vos');
+        return [p];
+    },
+    async 'a blocked write does not block erasing the invitation'() {
+        const p = await open({ ...phone('iPhone 13'), reducedMotion: 'reduce' });
+        await play(p, [3, 8, 4]); await until(p, 'Así te la acordás vos'); await click(p, 'Invitar por mensaje');
+        const id = await p.evaluate(() => {
+            const set = Storage.prototype.setItem;
+            Storage.prototype.setItem = function (key, value) {
+                if (this === localStorage) throw new DOMException('storage full', 'QuotaExceededError');
+                return set.call(this, key, value);
+            };
+            return JSON.parse(localStorage.getItem('la-misma-cocina'))[0].id;
+        });
+        await p.click('#help'); await p.click('#forget'); await click(p, 'Sí, borrar'); await until(p, '¿Dónde estaba la mesa?');
+        assert.equal(await p.evaluate(() => localStorage.getItem('la-misma-cocina')), null);
+        await p.goto(base + '?lang=es#1i-' + id); await until(p, '¿Te acordás de esa cocina?');
+        return [p];
+    },
+    async 'a failed removal is disclosed and can be retried'() {
+        const p = await open(phone('iPhone 13'), '#1p-384384h');
+        await p.evaluate(() => {
+            const remove = Storage.prototype.removeItem;
+            Storage.prototype.removeItem = function (key) {
+                if (this === localStorage) { Storage.prototype.removeItem = remove; throw Error('blocked'); }
+                return remove.call(this, key);
+            };
+        });
+        await p.click('#help'); await p.click('#forget'); await click(p, 'Sí, borrar');
+        await p.waitForSelector('#actions button.under'); assert.match(await p.textContent('#note'), /confirmar el borrado/);
+        await click(p,'Volver a borrar'); await click(p, 'Sí, borrar'); await until(p, '¿Dónde estaba la mesa?');
+        assert.equal(await p.textContent('#note'), '');
+        return [p];
+    },
+    async 'manual copy tells both languages when the drawing cannot be stored'() {
+        const pages = [];
+        for (const lang of ['es', 'en']) {
+            const p = await open({ ...phone('iPhone 13'), reducedMotion: 'reduce' }, '', pg => pg.addInitScript(() => {
+                for (const item of ['share', 'clipboard']) Object.defineProperty(navigator, item, { value: undefined });
+                for (const item of ['localStorage', 'sessionStorage']) Object.defineProperty(window, item, { get() { throw Error('blocked'); } });
+            }));
+            await play(p,[3,8,4],tap); await until(p,'Así te la acordás vos'); await click(p,'Invitar por mensaje');
+            if (lang === 'en') await p.click('#language');
+            const msg = lang === 'es' ? /hacer el tuyo otra vez/ : /make yours again/;
+            assert.match(await p.textContent('#text'), msg); await p.locator('#actions button').nth(1).click();
+            assert.match(await p.textContent('#note'), msg); assert.match(await p.inputValue('#link'), /#1i-/);
+            assert.equal(await p.getAttribute('#link', 'aria-describedby'), 'note');
+            pages.push(p);
+        }
+        return pages;
+    },
+    async 'erase clears the hidden fields and ignores a late clipboard failure'() {
+        const p = await open(phone('iPhone 13'), '#1p-384384h', pg => pg.addInitScript(() => {
+            Object.defineProperty(navigator, 'share', { value: undefined });
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw Error('blocked'); } } });
+        }));
+        await click(p, 'Mandar las dos'); await p.waitForSelector('#link:visible');
+        assert.match(await p.inputValue('#link'), /#1p-/);
+        await click(p, 'Guardar la lámina'); await p.waitForSelector('#print[src]'); await click(p, 'Volver');
+        await click(p, 'Ver las marcas');
+        await p.evaluate(() => { navigator.clipboard.writeText = () => new Promise((ok, fail) => { window.rejectCopy = fail; }); });
+        await click(p, 'Mandar las dos'); await p.click('#help'); await p.click('#forget'); await click(p, 'Sí, borrar');
+        await until(p, '¿Dónde estaba la mesa?'); await p.evaluate(() => window.rejectCopy(Error('late')));
+        assert.deepEqual(await p.evaluate(() => ['link','marks','print'].map(id => { const e = document.getElementById(id); return e.value || e.alt || e.textContent; })), ['', '', '']);
+        assert.equal(await p.locator('#link').isVisible(), false);
+        return [p];
+    },
+    async 'a missing print module leaves the drawing and guide available'() {
+        let requests = 0;
+        const p = await open(phone('iPhone 13'), '#1i-abcd2345', pg => pg.route('**/js/print.js', route => { requests++; return route.abort(); }));
+        assert.equal(requests, 0);
+        await p.click('#help'); await p.click('#guide-close'); await click(p,'Hacer la mía');
+        await play(p, [3,8,4]); await until(p,'Listo. Ahora mandásela');
+        await click(p, 'Guardar lámina'); await p.waitForFunction(() => document.getElementById('note').textContent.includes('captura'));
+        assert.equal(requests, 1);
+        await click(p, 'Volver'); await until(p,'Listo. Ahora mandásela');
+        // Discard only the simulated failed HTTP request from this page's diagnostics.
+        assert.ok(p.problems.every(v => /Failed to load resource|Load failed|aborted|network error/i.test(v)), p.problems.join());
+        return [];
+    },
+    async 'essential module failure keeps the link and retry opens it'() {
+        const c = await browser.newContext(phone('iPhone 13')), p = await c.newPage();
+        await p.route('**/js/words.js', r => r.abort());
+        await p.goto(base + '?lang=en#1i-abcd2345');
+        await p.waitForSelector('#retry:visible'); assert.equal(await p.textContent('#retry'), 'Try again');
+        assert.equal(new URL(p.url()).hash, '#1i-abcd2345');
+        await p.unroute('**/js/words.js'); await p.click('#retry');
+        await p.waitForSelector('#actions button'); assert.equal(await p.getAttribute('html','lang'), 'en');
+        assert.equal(new URL(p.url()).hash, '#1i-abcd2345'); return [];
+    },
+    async 'a reply can be reopened if session storage fails even with the sender drawing saved'() {
+        const { replyLink } = await import('../js/memory.js');
+        const p = await open({ ...phone('iPhone 13'), reducedMotion:'reduce' }, '?lang=es', pg=>pg.addInitScript(()=>{
+            const write=Storage.prototype.setItem;
+            Storage.prototype.setItem=function(key,value){
+                if (this===sessionStorage) throw new DOMException('full','QuotaExceededError');
+                return write.call(this,key,value);
+            };
+        }));
+        await play(p,[3,8,4],tap); await until(p,'Así te la acordás vos'); await click(p,'Invitar por mensaje');
+        const id=await p.evaluate(()=>JSON.parse(localStorage.getItem('la-misma-cocina'))[0].id);
+        const hash=replyLink(id,{table:3,window:8,seat:4});
+        await p.goto(base+'?lang=es'+hash); await until(p,'Hasta la silla coincidió.');
+        assert.equal(new URL(p.url()).hash,hash);
+        await p.reload(); await until(p,'Hasta la silla coincidió.');
+        await p.click('#help'); await p.click('#forget'); await click(p,'Sí, borrar');
+        await until(p,'¿Dónde estaba la mesa?'); assert.equal(new URL(p.url()).hash,'');
+        return [p];
+    },
+    async 'if no storage works the incoming answer survives redrawing and reloading'() {
+        const { replyLink } = await import('../js/memory.js');
+        const hash=replyLink('abcd2345',{table:3,window:8,seat:4});
+        const p=await open({ ...phone('iPhone 13'), reducedMotion:'reduce' },'?lang=es'+hash, pg=>pg.addInitScript(()=>{
+            for (const name of ['localStorage','sessionStorage']) Object.defineProperty(window,name,{get(){throw Error('blocked');}});
+        }));
+        await click(p,'Hacer la mía'); await play(p,[3,8,4],tap); await until(p,'¿Así era?');
+        await click(p,'Ver las dos juntas'); await until(p,'Hasta la silla coincidió.'); assert.equal(new URL(p.url()).hash,hash);
+        await p.reload(); await until(p,'Te contestaron'); return [p];
+    },
+    async 'leaving the table blank explains the shorter sequence and how to use a keyboard'() {
+        const pages=[];
+        for(const [lang,skip,last,why,arrows] of [['es','No me acuerdo','2 de 2',/silla/,/flechas/],['en','I don’t remember','2 of 2',/chair/,/arrow keys/]]) {
+            const p=await open(phone('iPhone 13'),'?lang='+lang);
+            await click(p,skip);
+            await p.waitForFunction(s=>document.querySelector('#step').textContent===s,last);
+            assert.match(await p.innerText('#text'),why); await p.click('#help');
+            assert.match(await p.innerText('#guide-list'),arrows);
+            await p.click('#guide-close'); await p.focus('#spots button');
+            await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter');
+            await p.waitForFunction(()=>document.querySelector('#step').textContent==='');
+            pages.push(p);
+        }
+        return pages;
+    },
     async 'two phones, by link, dragging'() {
         const A = await open(phone('iPhone 13'));
         await play(A, [12, 2, 3]); await until(A, 'Así te la acordás vos');

@@ -10,9 +10,9 @@ Two people who shared a kitchen mark where the table was, where the light came i
 
 ## Why a kitchen / Por qué una cocina
 
-I'm a sculptor and visual artist, and I also work in interior decoration and landscaping. I'm self-taught: nobody taught me to weld, to landscape or to decorate, and people keep hiring me. Where the table goes and where the light comes in is part of my trade. Here, two people answer that from memory.
+I make sculptures and work with the space things take up. When two people remember the same kitchen, do they put the table in the same place?
 
-*Soy escultor y artista visual, y también trabajo en decoración y paisajismo. Soy autodidacta: nadie me enseñó a soldar, ni paisajismo, ni decoración, y me siguen contratando. Dónde va la mesa y por dónde entra la luz es parte de mi oficio. Acá lo contestan dos personas, de memoria.*
+*Soy escultor. Trabajo con el lugar que ocupan las cosas. Si dos personas recuerdan la misma cocina, ¿ponen la mesa en el mismo lugar?*
 
 It is for siblings, old flatmates, couples, grandparents and grandchildren, and for memory workshops. Nobody wins, and neither drawing is the right one. It works in a phone or computer browser, in English and Spanish. Free, no account.
 
@@ -24,19 +24,19 @@ It is for siblings, old flatmates, couples, grandparents and grandchildren, and 
 
 Drag or tap. Leave blank what you don’t remember. Then pass the phone, or send a link and wait for the answer. You can keep the result as an image.
 
-**In a workshop or a class.** In pairs. Agree on the kitchen and the door you look in from, and nothing else. Each person marks alone. Open both, and let the question on the screen start the talk. Don’t correct anyone: this is a conversation, not a memory test. This is the first version and it has not been tried in a workshop yet. If you do, [tell us how it went](https://github.com/fedehostel7-sudo/la-misma-cocina/issues/new).
+**In a workshop or a class.** Choose a kitchen and agree on the door you’re looking through. Make your marks separately. Open both drawings and let the question on screen start a conversation. Leave each memory as it is. This piece has yet to be tried in a workshop. [Tell us how it went](https://github.com/fedehostel7-sudo/la-misma-cocina/issues/new).
 
 **In an exhibition.** *La misma cocina / The Same Kitchen*, Federico Rodríguez Páez, 2026. Web piece for two people, in Spanish and English, variable duration. It needs one phone or tablet, or one per person. Contact: contacto@federicorodriguezpaez.com. To cite it, use [CITATION.cff](CITATION.cff).
 
-## The second person cannot peek
+## What travels in the link
 
-An invitation link carries a random number and the language it was written in, and nothing else. The first drawing stays on the first phone. The second person’s answer travels back in a link, and only there do the two drawings meet.
+The invitation contains a random identifier and a language. Your drawing stays on your device if storage is available. An answer carries the other person’s marks. When you open it, tap **Send both** so the other person can see the pair too. Anyone with an answer or a pair link can open what it contains.
 
-If the first phone no longer has its drawing (Safari may clear it after a week without a visit), it asks for it again before opening the answer. On a shared phone, the first drawing is covered until the second is finished.
+If the browser has lost your drawing or private browsing prevented it from being saved, draw it again to open the answer. When you pass a phone, the first drawing is covered during the second turn.
 
-There is no server to store anything. The page is a handful of static files, its code has no way to send your marks out, its security policy forbids it too, and what comes after the `#` in a link is never sent to the host. The answer and the finished pair do travel inside their links, so anyone who has one of those can open it.
+The page consists of static files. Marks in a link are after the `#`, which the browser leaves out of the request to the host. With storage available, the app removes the marks from the address once it has saved the current turn. Otherwise, the incoming link stays in the address so you can reload it.
 
-The page takes the drawings out of its own address as soon as it has read them, and it makes the link to both only when you tap *Send both*. On a shared tablet, *?* › *Erase what is kept on this device* clears the drawings, and the browser’s Back and Forward buttons do not bring them back. It cannot reach downloaded images or links that someone already saved or shared.
+**On a shared tablet** choose **? → Erase what is kept on this device** before passing it on. The app removes its saved invitations and the current tab’s game. Other tabs in this browser check for erasure before restoring a game. A suspended tab can retain a local copy until it wakes up. If erasure cannot be verified, retry and close the tabs. Images, browser history and links already saved or sent are beyond the app’s control.
 
 ## Run it, change it
 
@@ -53,6 +53,7 @@ npm run test:browser          # plays the game with touch, mouse and keyboard (n
 | [`js/memory.js`](js/memory.js) | What a memory is, how two compare, and the links |
 | [`js/kitchen.js`](js/kitchen.js) | Draws the room, on screen and in the print |
 | [`js/words.js`](js/words.js) | Every sentence, in both languages |
+| [`index.html`](index.html) | Startup and retry. Keep the script hash in the content policy in sync with the embedded module |
 | [`js/app.js`](js/app.js) | The turns, the finger and the keyboard |
 | [`js/store.js`](js/store.js), [`js/print.js`](js/print.js) | What stays on the phone, and the image |
 
@@ -64,13 +65,13 @@ Dos personas que compartieron una cocina marcan dónde estaba la mesa, por dónd
 
 Sirve para hermanos, compañeros de casa, parejas, abuelos y nietos, y para talleres de memoria. Nadie gana y ningún dibujo es el correcto. Anda en el navegador del teléfono o de la computadora, gratis y sin cuenta.
 
-**La segunda persona no puede espiar.** El enlace de invitación lleva un número al azar y el idioma en que se escribió, y nada más. El primer dibujo se queda en el primer teléfono. La respuesta vuelve en otro enlace y recién ahí se juntan. No hay servidor que guarde nada.
+**Qué viaja en el enlace.** La invitación lleva un número al azar y el idioma. Si el navegador permite guardar, tu dibujo queda en el aparato. Si ya no está cuando llega la respuesta, podés volver a dibujarlo. Al pasar el teléfono, el primer dibujo queda tapado durante el segundo turno.
 
-**Quién puede abrir los enlaces.** La invitación no lleva tu dibujo. La respuesta y la lámina conjunta sí llevan marcas en el enlace. Quien reciba uno de esos enlaces puede abrir lo que contiene.
+**Quién puede abrir los enlaces.** La respuesta lleva las marcas de la otra persona. Cuando la abras, tocá **Mandar las dos** para que también pueda ver la pareja. Quien tenga uno de esos enlaces puede abrir lo que contiene. Las marcas van después del `#` y el navegador las omite al pedir la página al servidor. La aplicación las retira de la dirección cuando consigue guardar el turno. Si no puede, conserva el enlace recibido para que funcione la recarga.
 
-**En una tableta compartida.** «?» y «Borrar lo guardado en este aparato» limpian los dibujos, y los botones Atrás y Adelante del navegador no los traen de vuelta. Las imágenes descargadas y los enlaces que alguien ya guardó o compartió siguen funcionando.
+**En una tableta compartida** elegí **? → Borrar lo guardado en este aparato** antes de pasarla. Se eliminan las invitaciones guardadas y la partida de esta pestaña. Las demás pestañas del mismo navegador comprueban el borrado antes de restaurar una partida. Una pestaña suspendida puede conservar una copia local hasta que vuelva a activarse. Si aparece un aviso de borrado sin confirmar, volvé a intentarlo y cerrá las pestañas. Las descargas, el historial del navegador y los enlaces ya guardados o enviados quedan fuera de la aplicación.
 
-**En un taller o una clase.** De a dos. Acuerden qué cocina es y desde qué puerta se mira, nada más. Cada uno marca solo. Abran las dos y dejen que la pregunta de la pantalla empiece la charla. No corrijan a nadie: es una conversación, no una prueba de memoria. Es la primera versión y todavía no se probó en un taller.
+**En un taller o una clase.** Acuerden qué cocina recuerdan y desde qué puerta miran. Cada uno marca por su lado. Abran los dos dibujos y dejen que la pregunta en pantalla empiece la charla. Dejen cada recuerdo como está. La obra todavía no se probó en un taller.
 
 **En una exposición.** *La misma cocina*, Federico Rodríguez Páez, 2026. Pieza web para dos personas, en castellano e inglés, duración variable. Necesita un teléfono o tableta, o uno por persona. Contacto: contacto@federicorodriguezpaez.com. Para citarla: [CITATION.cff](CITATION.cff).
 
